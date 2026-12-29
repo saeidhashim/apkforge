@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>apkforge — paste code, get an APK</title>
+<meta name="description" content="Paste code, get an Android APK with the code inside. Built and signed in your browser.">
+<style>
+:root{
+  --bg:#0a0b0d; --panel:#101215; --panel2:#15181c; --line:#23272d; --line2:#2e333a;
+  --text:#eceae6; --muted:#8a9099; --dim:#5e656e; --accent:#e8a33d; --accent-dim:#7a5520;
+  --ok:#5fbf87; --warn:#d8b25a; --bad:#d9605b;
+  --mono:"DejaVu Sans Mono","Liberation Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;overflow:hidden;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.micro{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.mono{font-family:var(--mono)}
+.app{display:flex;flex-direction:column;height:100vh}
+
+/* top */
+.top{display:flex;align-items:center;gap:14px;padding:0 20px;height:56px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0d0f12,#0a0b0d);flex:0 0 auto}
+.mark{width:22px;height:22px;border:1px solid var(--accent);border-radius:4px;position:relative;flex:0 0 auto}
+.mark:before{content:"";position:absolute;inset:5px 5px auto 5px;height:1px;background:var(--accent)}
+.mark:after{content:"";position:absolute;inset:auto 5px 5px 5px;height:1px;background:var(--accent);opacity:.5}
+.brand{font-family:var(--mono);font-size:15px;letter-spacing:-.01em}
+.brand span{color:var(--dim)}
+.spacer{flex:1}
+.chip{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 10px;border:1px solid var(--line);border-radius:5px;background:var(--panel);font-size:12px;color:var(--muted)}
+.chip:hover{border-color:var(--line2);color:var(--text)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+.dot.amber{background:var(--accent)}
+
+/* main */
+.main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 372px;min-height:0}
+.editor{display:flex;flex-direction:column;min-width:0;border-right:1px solid var(--line);position:relative}
+.tabs{display:flex;align-items:center;gap:2px;height:44px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel);overflow-x:auto;flex:0 0 auto}
+.tab{display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;border-radius:5px;font-family:var(--mono);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.tab.active{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line2)}
+.tab .x{color:var(--dim);font-size:14px;line-height:1}
+.tab:hover .x{color:var(--bad)}
+.tabs .add{font-size:12px;color:var(--dim);padding:0 8px;height:30px}
+.tabs .add:hover{color:var(--text)}
+
+.codearea{flex:1;display:grid;grid-template-columns:52px minmax(0,1fr);min-height:0;background:radial-gradient(1200px 400px at 70% -10%,rgba(232,163,61,.05),transparent 60%),var(--bg)}
+.gutter{overflow:hidden;padding:18px 10px 18px 0;text-align:right;color:#3d434b;font-family:var(--mono);font-size:12.5px;line-height:1.62;border-right:1px solid #16191d;user-select:none}
+.gutter div{height:20.25px}
+#code{
+  width:100%;height:100%;resize:none;border:0;outline:0;background:transparent;color:#cfd3d8;
+  font-family:var(--mono);font-size:12.5px;line-height:1.62;padding:18px 24px 18px 18px;white-space:pre;
+  tab-size:2;caret-color:var(--accent);overflow:auto;
+}
+.statusbar{display:flex;align-items:center;gap:12px;height:34px;padding:0 14px;border-top:1px solid var(--line);background:var(--panel);font-family:var(--mono);font-size:11.5px;color:var(--dim);flex:0 0 auto}
+.statusbar .fname{color:var(--muted)}
+.status{margin-left:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status.ok{color:var(--ok)}
+.status.bad{color:var(--bad)}
+
+/* result overlay */
+#result{position:absolute;inset:0;background:rgba(8,9,11,.86);display:flex;align-items:center;justify-content:center;padding:24px;z-index:5}
+#result[hidden]{display:none}
+.resultcard{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px}
+.resulthead{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ok);margin-bottom:14px}
+.resultcard h2{font-family:var(--mono);font-size:20px;font-weight:400;letter-spacing:-.01em;word-break:break-all}
+.resultmeta{margin-top:7px;font-family:var(--mono);font-size:11.5px;color:var(--dim)}
+.dlbtn{display:flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:7px;background:var(--accent);color:#17130c;font-family:var(--mono);font-weight:700;font-size:13.5px;margin-top:18px}
+.dlbtn:hover{filter:brightness(1.06)}
+.hash{margin-top:14px;font-family:var(--mono);font-size:10.5px;color:var(--dim);word-break:break-all;line-height:1.6}
+.resultfiles{margin-top:16px;border-top:1px solid var(--line);padding-top:6px}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:12.5px;border-bottom:1px solid #191c20}
+.kv span:first-child{color:var(--muted);font-family:var(--mono);font-size:12px}
+.kv span:last-child{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.dismiss{margin-top:16px;width:100%;height:34px;color:var(--dim);font-size:12px}
+.dismiss:hover{color:var(--text)}
+
+/* rail */
+.rail{display:flex;flex-direction:column;background:var(--panel);min-height:0;overflow-y:auto}
+.sec{padding:16px 18px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.sec h3{font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:600;margin-bottom:12px}
+.field{margin-bottom:11px}
+.field:last-child{margin-bottom:0}
+.field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:5px}
+.field input{width:100%;height:32px;padding:0 10px;border:1px solid var(--line2);border-radius:5px;background:#0c0e11;color:var(--text);font-family:var(--mono);font-size:12.5px;outline:0}
+.field input:focus{border-color:var(--accent-dim)}
+.field input::placeholder{color:#3f454d}
+.row2{display:grid;grid-template-columns:1fr 92px;gap:8px}
+.build{width:100%;height:42px;border-radius:6px;background:var(--accent);color:#17130c;font-family:var(--mono);font-size:13.5px;font-weight:700;letter-spacing:.02em}
+.build:hover{filter:brightness(1.06)}
+.build:disabled{opacity:.6;cursor:default}
+.buildsub{text-align:center;font-size:11.5px;color:var(--dim);margin-top:9px}
+.recent{padding:0 0 6px}
+.recent-row{display:flex;align-items:center;gap:10px;width:100%;padding:10px 18px;border-bottom:1px solid #191c20;text-align:left}
+.recent-row:hover{background:#131619}
+.recent-row .nm{font-family:var(--mono);font-size:12px;color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent-row .mt{font-size:11px;color:var(--dim);white-space:nowrap}
+.empty{padding:6px 18px 12px;font-size:11.5px;color:var(--dim)}
+.note{padding:14px 18px;font-size:11.5px;color:var(--dim);line-height:1.6}
+.note b{color:var(--muted);font-weight:600}
+
+/* key sheet */
+.sheet{position:fixed;inset:0;background:rgba(6,7,9,.72);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
+.sheet[hidden]{display:none}
+.sheetcard{width:min(620px,100%);background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;max-height:90vh;overflow-y:auto}
+.sheethead{padding:22px 24px 18px;border-bottom:1px solid var(--line)}
+.sheethead h2{font-size:19px;font-weight:600;margin-bottom:6px}
+.sheethead p{font-size:12.5px;color:var(--muted);max-width:56ch;line-height:1.6}
+.sheetbody{padding:20px 24px}
+.keyrow{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid var(--line2);border-radius:8px;background:#0c0e11}
+.keyicon{width:34px;height:34px;border-radius:6px;border:1px solid var(--accent-dim);background:rgba(232,163,61,.08);position:relative;flex:0 0 auto}
+.keyicon:before{content:"";position:absolute;left:9px;top:8px;width:8px;height:8px;border:1.5px solid var(--accent);border-radius:50%}
+.keyicon:after{content:"";position:absolute;left:12px;top:17px;width:1.5px;height:9px;background:var(--accent)}
+.keyname{font-family:var(--mono);font-size:12.5px}
+.keysub{font-size:11px;color:var(--dim);margin-top:3px}
+.acts{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{height:34px;padding:0 14px;border-radius:6px;border:1px solid var(--line2);color:var(--muted);font-size:12.5px}
+.btn:hover{color:var(--text);border-color:#3a4048}
+.btn.primary{border-color:var(--accent);color:var(--accent)}
+.facts{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+.fact{display:grid;grid-template-columns:120px 1fr;gap:14px;padding:9px 0;font-size:12.5px;line-height:1.55}
+.fact dt{color:var(--dim);font-family:var(--mono);font-size:11px;padding-top:2px}
+.fact dd{color:var(--muted)}
+.fact dd b{color:var(--text);font-weight:600}
+.sheetfoot{padding:0 24px 20px}
+
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{height:auto;min-height:100vh}
+  .main{grid-template-columns:1fr}
+  .editor{border-right:0;border-bottom:1px solid var(--line);min-height:52vh}
+  .codearea{min-height:300px}
+  .rail{overflow:visible}
+  .top{padding:0 14px}
+  .brand span{display:none}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <div class="mark"></div>
+    <div class="brand">apkforge <span>/ paste → apk</span></div>
+    <div class="spacer"></div>
+    <button class="chip" id="keyChip"><span class="dot"></span> key · this browser</button>
+  </div>
+
+  <div class="main">
+    <div class="editor">
+      <div class="tabs" id="tabs"></div>
+      <div class="codearea">
+        <div class="gutter" id="gutter"><div>1</div></div>
+        <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste your code here."></textarea>
+      </div>
+      <div class="statusbar">
+        <span class="fname" id="fileName">code.txt</span>
+        <span id="stats">0 B · 0 lines</span>
+        <span class="status" id="status"></span>
+      </div>
+
+      <div id="result" hidden>
+        <div class="resultcard">
+          <div class="resulthead"><span class="dot"></span> built and signed</div>
+          <h2 id="resultName">app-1.0.apk</h2>
+          <div class="resultmeta" id="resultMeta"></div>
+          <button class="dlbtn" id="resultDl">Download APK</button>
+          <div class="hash" id="resultHash"></div>
+          <div class="resultfiles" id="resultFiles"></div>
+          <button class="dismiss" id="resultDismiss">Keep editing</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="rail">
+      <div class="sec">
+        <h3>App</h3>
+        <div class="field">
+          <label for="appName">Name on the home screen</label>
+          <input id="appName" placeholder="Bakhoor Timer" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="pkg">Package id <span style="font-size:10.5px;color:var(--dim)">auto</span></label>
+          <input id="pkg" placeholder="com.saeid.bakhoortimer" autocomplete="off">
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="versionName">Version</label>
+            <input id="versionName" value="1.0" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="versionCode">Build</label>
+            <input id="versionCode" value="1" autocomplete="off">
+          </div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>Build</h3>
+        <button class="build" id="build">Build APK</button>
+        <div class="buildsub">Android 5 and up · signed here, nothing uploaded</div>
+      </div>
+
+      <div class="sec" style="padding-bottom:10px">
+        <h3 style="margin-bottom:2px">Recent</h3>
+      </div>
+      <div class="recent" id="recent"></div>
+
+      <div class="note">
+        The code goes inside the APK as text files. The installed app lists them so you can read, copy or share on the phone. Ctrl/⌘ + Enter builds.
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="keySheet" hidden>
+  <div class="sheetcard">
+    <div class="sheethead">
+      <h2>Your signing key</h2>
+      <p>Android only installs an APK that is signed. This key is made here in the browser and kept on this device. It never goes to a server, and it is not in the site's code.</p>
+    </div>
+    <div class="sheetbody">
+      <div class="keyrow">
+        <div class="keyicon"></div>
+        <div style="flex:1">
+          <div class="keyname" id="keyName">none yet</div>
+          <div class="keysub" id="keySub"></div>
+        </div>
+        <div class="chip" style="height:24px;font-size:11px"><span class="dot"></span> active</div>
+      </div>
+      <div class="acts">
+        <button class="btn primary" id="keyBackup">Back up key file</button>
+        <button class="btn" id="keyRestore">Restore from file</button>
+        <button class="btn" id="keyNew">Make a new key</button>
+        <input type="file" id="keyFile" accept="application/json,.json" hidden>
+      </div>
+      <dl class="facts">
+        <div class="fact"><dt>used for</dt><dd>every APK you build here, so version 2 installs straight over version 1.</dd></div>
+        <div class="fact"><dt>if you lose it</dt><dd>you can still build APKs, but they count as a different app: Android asks you to <b>uninstall</b> the old one first, and its data is gone.</dd></div>
+        <div class="fact"><dt>backup</dt><dd>one small file. Keep it in Drive or on the PC. Anyone with it can sign apps that update yours, so treat it like a password.</dd></div>
+        <div class="fact"><dt>clearing browser data</dt><dd>erases the key. Back it up before you clear site data or switch phones.</dd></div>
+      </dl>
+    </div>
+    <div class="sheetfoot"><button class="btn" id="keyClose" style="width:100%">Close</button></div>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
